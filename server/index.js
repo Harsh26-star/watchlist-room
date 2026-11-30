@@ -1,5 +1,6 @@
 require("./db");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 
 const statuses = ["watching", "completed", "planned"];
 const types = ["movie", "anime", "video"];
@@ -196,7 +197,12 @@ app.post("/auth/login", async (req, res) => {
       res.status(401).json({ error: "Incorrect email or password" });
       return;
     }
-    res.status(200).json({ id: user.id, email: user.email });
+    const token = jwt.sign(
+      { userId: user.id },
+      process.env.JWT_SECRETS,
+      { expiresIn: "1h" }
+    );
+    res.status(200).json({ token, id: user.id, email: user.email });
   } catch (error) {
     res.status(500).json({ error: "Internal server error" });
     console.error(error);
