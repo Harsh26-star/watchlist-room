@@ -1,4 +1,5 @@
 require("./db");
+const bcrypt = require("bcryptjs");
 
 const statuses = ["watching", "completed", "planned"];
 const types = ["movie", "anime", "video"];
@@ -121,6 +122,81 @@ app.patch("/media/:id", async (req, res) => {
       return;
     }
     res.status(200).json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: "Internal server error" });
+    console.error(error);
+  }
+});
+
+app.post("/auth/register", async (req, res) => {
+  if (!req.body) {
+    res.status(400).json({ error: "Enter email and password" });
+    return;
+  }
+  if (
+    typeof req.body.email !== "string" ||
+    req.body.email.trim() === "" ||
+    !req.body.email.includes("@")
+  ) {
+    res.status(400).json({ error: "Invalid email syntax" });
+    return;
+  }
+  if (typeof req.body.password !== "string" || !req.body.password?.trim()) {
+    res.status(400).json({ error: "Enter a password" });
+    return;
+  }
+  if (req.body.password.length < 8) {
+    res.status(400).json({ error: "Password too short" });
+    return;
+  }
+  try {
+    const hash_password = await bcrypt.hash(req.body.password, 10);
+    const result = await pool.query(
+      "INSERT INTO users (email,password_hash) VALUES ($1, $2) RETURNING id, email, created_at",
+      [req.body.email?.trim().toLowerCase(), hash_password],
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    if (error.code === "23505") {
+      res.status(409).json({ error: "The email is already in use" });
+      return;
+    }
+    res.status(500).json({ error: "Internal server error" });
+    console.error(error);
+  }
+});
+
+app.post("/auth/login", async (req, res) => {
+  if (!req.body) {
+    res.status(400).json({ error: "Enter email and password" });
+    return;
+  }
+  if (
+    typeof req.body.email !== "string" ||
+    req.body.email.trim() === "" ||
+    !req.body.email.includes("@")
+  ) {
+    res.status(400).json({ error: "Invalid email syntax" });
+    return;
+  }
+  if (typeof req.body.password !== "string" || !req.body.password?.trim()) {
+    res.status(400).json({ error: "Enter a password" });
+    return;
+  }
+  try {
+    const result = await pool.query("SELECT * FROM users WHERE email = $1", [
+      req.body.email?.trim().toLowerCase(),
+    ]);
+    const user = result.rows[0];
+    if (!user) {
+      res.status(401).json({ error: "Incorrect email or password" });
+      return;
+    }
+    if (!(await bcrypt.compare(req.body.password, user.password_hash))) {
+      res.status(401).json({ error: "Incorrect email or password" });
+      return;
+    }
+    res.status(200).json({ id: user.id, email: user.email });
   } catch (error) {
     res.status(500).json({ error: "Internal server error" });
     console.error(error);
