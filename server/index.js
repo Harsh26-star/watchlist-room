@@ -17,11 +17,32 @@ const corsOptions = {
 app.use(express.json());
 app.use(cors(corsOptions));
 
+function requireAuth(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Incorrect token" });
+  }
+  const signedToken = header.split(" ")[1];
+  let payload;
+  try {
+    payload = jwt.verify(signedToken, process.env.JWT_SECRETS);
+    req.user = {
+      id: payload.userId
+    }
+  } catch (error) {
+    res.status(401).json({ error: "Token Bad or expired" });
+    console.error(error);
+    return;
+  }
+  next();
+}
+
 app.get("/", (req, res) => {
   res.send("Home");
 });
 
-app.get("/media", async (req, res) => {
+app.get("/media", requireAuth, async (req, res) => {
+
   try {
     const result = await pool.query("SELECT * FROM media ORDER BY id");
     res.json(result.rows);
@@ -197,11 +218,9 @@ app.post("/auth/login", async (req, res) => {
       res.status(401).json({ error: "Incorrect email or password" });
       return;
     }
-    const token = jwt.sign(
-      { userId: user.id },
-      process.env.JWT_SECRETS,
-      { expiresIn: "1h" }
-    );
+    const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRETS, {
+      expiresIn: "1h",
+    });
     res.status(200).json({ token, id: user.id, email: user.email });
   } catch (error) {
     res.status(500).json({ error: "Internal server error" });
