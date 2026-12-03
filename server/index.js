@@ -27,8 +27,8 @@ function requireAuth(req, res, next) {
   try {
     payload = jwt.verify(signedToken, process.env.JWT_SECRETS);
     req.user = {
-      id: payload.userId
-    }
+      id: payload.userId,
+    };
   } catch (error) {
     res.status(401).json({ error: "Token Bad or expired" });
     console.error(error);
@@ -42,9 +42,11 @@ app.get("/", (req, res) => {
 });
 
 app.get("/media", requireAuth, async (req, res) => {
-
   try {
-    const result = await pool.query("SELECT * FROM media ORDER BY id");
+    const result = await pool.query(
+      "SELECT * FROM media WHERE user_id = $1 ORDER BY id",
+      [req.user.id],
+    );
     res.json(result.rows);
   } catch (error) {
     console.error(error);
@@ -52,7 +54,7 @@ app.get("/media", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/media", async (req, res) => {
+app.post("/media", requireAuth, async (req, res) => {
   if (
     !req.body ||
     typeof req.body.title !== "string" ||
@@ -84,8 +86,8 @@ app.post("/media", async (req, res) => {
   };
   try {
     const result = await pool.query(
-      "INSERT INTO media (title, type, status, description) VALUES ($1, $2, $3, $4) RETURNING *",
-      [newItem.title, newItem.type, newItem.status, newItem.description],
+      "INSERT INTO media (title, type, status, description, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+      [newItem.title, newItem.type, newItem.status, newItem.description, req.user.id],
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
