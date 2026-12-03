@@ -96,16 +96,16 @@ app.post("/media", requireAuth, async (req, res) => {
   }
 });
 
-app.delete("/media/:id", async (req, res) => {
+app.delete("/media/:id", requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
     res.status(400).json({ error: "Invalid id syntax" });
     return;
   }
   try {
-    const result = await pool.query("DELETE FROM media WHERE id = $1", [id]);
+    const result = await pool.query("DELETE FROM media WHERE id = $1 AND user_id = $2", [id, req.user.id]);
     if (result.rowCount === 0) {
-      res.status(404).json({ error: "The id doesn't exist" });
+      res.status(404).json({ error: "The item doesn't exist" });
       return;
     }
     res.sendStatus(204);
@@ -115,7 +115,7 @@ app.delete("/media/:id", async (req, res) => {
   }
 });
 
-app.patch("/media/:id", async (req, res) => {
+app.patch("/media/:id", requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
     res.status(400).json({ error: "Invalid id syntax" });
@@ -138,11 +138,11 @@ app.patch("/media/:id", async (req, res) => {
   }
   try {
     const result = await pool.query(
-      "UPDATE media SET title = COALESCE($1, title), status = COALESCE($2, status) WHERE id = $3 RETURNING *",
-      [req.body.title?.trim() ?? null, req.body.status, id],
+      "UPDATE media SET title = COALESCE($1, title), status = COALESCE($2, status) WHERE id = $3 AND user_id = $4 RETURNING *",
+      [req.body.title?.trim() ?? null, req.body.status, id, req.user.id],
     );
     if (result.rows.length === 0) {
-      res.status(404).json({ error: "The id doesn't exist" });
+      res.status(404).json({ error: "Item not found" });
       return;
     }
     res.status(200).json(result.rows[0]);
