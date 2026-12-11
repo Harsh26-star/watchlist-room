@@ -5,6 +5,7 @@ import Header from './components/Header';
 import SearchBar from './components/SearchBar';
 import StatusFilter from './components/StatusFilter';
 import AddMediaForm from './components/AddMediaForm';
+import LoginForm from './components/LoginForm';
 
 function App() {
 
@@ -18,9 +19,19 @@ function App() {
   const [delError, setDelError] = useState(null)
   const [statusError, setStatusError] = useState(null)
   const [titleError, setTitleError] = useState(null)
+  const [token, setToken] = useState(localStorage.getItem("token"))
 
   useEffect(() => {
-    fetch('http://localhost:3000/media')
+    setLoading(true);
+    setError(null);
+    if (!token) {
+      return;
+    }
+    fetch('http://localhost:3000/media', {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
       .then((res) => {
         if (!res.ok) throw new Error("Invalid server response");
         return res.json();
@@ -28,11 +39,14 @@ function App() {
       .then((res) => setItems(res))
       .catch((error) => { console.error(error); setError("Couldn't load your watchlist") })
       .finally(() => setLoading(false))
-  }, [])
+  }, [token])
 
   async function handleDelete(id) {
     try {
       const res = await fetch(`http://localhost:3000/media/${id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
         method: "DELETE"
       })
       if (!res.ok) { throw new Error("Couldn't delete at the moment") }
@@ -57,7 +71,7 @@ function App() {
     try {
       const res = await fetch("http://localhost:3000/media", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(media)
       })
       const saved = await res.json() // add a .catch() to counter the case when the res is not json
@@ -81,7 +95,7 @@ function App() {
     try {
       const res = await fetch(`http://localhost:3000/media/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus })
       })
       const saved = await res.json()
@@ -114,7 +128,7 @@ function App() {
     try {
       const res = await fetch(`http://localhost:3000/media/${id}`, {
         method: 'PATCH',
-        headers: { "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ title: newTitle })
       })
       const saved = await res.json()
@@ -138,6 +152,10 @@ function App() {
     }
   }
 
+  function onLogin(token) {
+    setToken(token)
+  }
+
   const visibleItems = items.filter((item) => {
     const matchesQuery = item.title.toLowerCase().includes(query.toLowerCase())
     const matchesStatus = statusFilter === "all" || item.status === statusFilter
@@ -156,22 +174,32 @@ function App() {
     <>
       <main className='max-w-5xl mx-auto px-5'>
         <Header />
-        <StatusFilter value={statusFilter} onChange={handleFilter} />
-        <SearchBar value={query} onChange={handleSearch} onSort={handleSort} sort={sortBy} />
-        <AddMediaForm onAdd={handleAdd} />
-        {addError && <p>{addError}</p>}
+        {token ? (
+          <>
+            <StatusFilter value={statusFilter} onChange={handleFilter} />
+            <SearchBar value={query} onChange={handleSearch} onSort={handleSort} sort={sortBy} />
+            <AddMediaForm onAdd={handleAdd} />
+            {addError && <p>{addError}</p>}
 
-        {loading
-          ? <div>Loading...</div>
-          : error
-            ? <div>{error}</div>
-            : <>
-              <Collection items={sortedItems} onDelete={handleDelete} noMatches={noMatches} onStatusChange={handleStatusChange} onEdit={handleEdit} />
-              {delError && <p>{delError}</p>}
-              {statusError && <p>{statusError}</p>}
-              {titleError && <p>{titleError}</p>}
-            </>
+            {loading
+              ? <div>Loading...</div>
+              : error
+                ? <div>{error}</div>
+                : <>
+                  <Collection items={sortedItems} onDelete={handleDelete} noMatches={noMatches} onStatusChange={handleStatusChange} onEdit={handleEdit} />
+                  {delError && <p>{delError}</p>}
+                  {statusError && <p>{statusError}</p>}
+                  {titleError && <p>{titleError}</p>}
+                </>
+            }
+          </>
+        )
+          :
+          <>
+            {<LoginForm onLogin={onLogin} />}
+          </>
         }
+
       </main>
     </>
   )
