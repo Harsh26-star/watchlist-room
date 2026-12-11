@@ -156,6 +156,12 @@ function App() {
     setToken(token)
   }
 
+  function onLogout() {
+    localStorage.removeItem("token");
+    setToken(null);
+    setItems([])
+  }
+
   const visibleItems = items.filter((item) => {
     const matchesQuery = item.title.toLowerCase().includes(query.toLowerCase())
     const matchesStatus = statusFilter === "all" || item.status === statusFilter
@@ -173,9 +179,19 @@ function App() {
   return (
     <>
       <main className='max-w-5xl mx-auto px-5'>
-        <Header />
+        <div className='relative flex items-center justify-center'>
+          <Header />
+          {token && (
+            <button
+              onClick={onLogout}
+              className='absolute right-0'
+            >
+              Logout
+            </button>)}
+        </div>
         {token ? (
           <>
+
             <StatusFilter value={statusFilter} onChange={handleFilter} />
             <SearchBar value={query} onChange={handleSearch} onSort={handleSort} sort={sortBy} />
             <AddMediaForm onAdd={handleAdd} />
